@@ -16,6 +16,9 @@ class SupabaseService {
   bool get isInitialized => _initialized;
   bool get isOnline => _online;
 
+  /// True when `.env` requests demo data or the demo Supabase URL is in use.
+  bool get isDemoMode => EnvConfig.isDemoMode;
+
   SupabaseClient? get clientOrNull =>
       _online ? Supabase.instance.client : null;
 

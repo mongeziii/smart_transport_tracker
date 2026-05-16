@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:uuid/uuid.dart';
 
@@ -28,6 +29,38 @@ class RoutingService {
   late final Dio _dio;
   final _uuid = const Uuid();
 
+  /// True when [token] looks like a real Mapbox public token (not empty / placeholder).
+  static bool isConfiguredToken(String token) {
+    final t = token.trim();
+    if (t.isEmpty) return false;
+    final lower = t.toLowerCase();
+    const placeholders = <String>{
+      'your-mapbox-access-token',
+      'demo-mapbox-token',
+      'placeholder',
+      'changeme',
+    };
+    if (placeholders.contains(lower)) return false;
+    return t.startsWith('pk.');
+  }
+
+  /// Mapbox profile for [transportType] (lng,lat order in request path).
+  static String mapboxProfile(String transportType) {
+    final mode = transportType.toLowerCase().trim();
+    switch (mode) {
+      case 'walk':
+      case 'walking':
+        return 'walking';
+      case 'taxi':
+      case 'bus':
+      case 'minibus':
+      case 'rapid':
+      case 'transit':
+      default:
+        return 'driving-traffic';
+    }
+  }
+
   /// Returns 1–3 route alternatives between [origin] and [destination].
   Future<List<RoutePlan>> planRoute({
     required LatLng origin,
@@ -36,20 +69,29 @@ class RoutingService {
   }) async {
     final token = EnvConfig.mapboxAccessToken;
 
-    if (token.isNotEmpty && !EnvConfig.isDemoMode) {
+    if (isConfiguredToken(token)) {
       try {
-        final res = await _dio.get(
-          '/driving/${origin.longitude},${origin.latitude};'
-          '${destination.longitude},${destination.latitude}',
-          queryParameters: {
-            'alternatives': 'true',
-            'geometries': 'geojson',
-            'overview': 'full',
+        final profile = mapboxProfile(transportType);
+        final path =
+            '/$profile/${origin.longitude},${origin.latitude};'
+            '${destination.longitude},${destination.latitude}';
+        final res = await _dio.get<Map<String, dynamic>>(
+          path,
+          queryParameters: <String, dynamic>{
             'access_token': token,
+            'geometries': 'geojson',
+            'alternatives': 'true',
+            'steps': 'true',
+            'overview': 'full',
           },
         );
-        final routes = (res.data['routes'] as List?) ?? const [];
-        if (routes.isEmpty) return _fallbackPlan(origin, destination, transportType);
+        if (kDebugMode) {
+          debugPrint('Mapbox response: ${res.data}');
+        }
+        final routes = (res.data?['routes'] as List?) ?? const [];
+        if (routes.isEmpty) {
+          return _fallbackPlan(origin, destination, transportType);
+        }
         return routes.take(3).map<RoutePlan>((r) {
           final coords = ((r['geometry']?['coordinates'] as List?) ?? [])
               .map<LatLng>((c) => LatLng(
@@ -145,14 +187,31 @@ class RoutingService {
     required double distanceKm,
     required String transportType,
   }) {
+    final b = fareBreakdown(
+      distanceKm: distanceKm,
+      transportType: transportType,
+    );
+    return b.total;
+  }
+
+  /// Base fare and distance line items (same rules as [estimateFare]).
+  static ({double base, double distance, double total}) fareBreakdown({
+    required double distanceKm,
+    required String transportType,
+  }) {
     final hour = DateTime.now().hour;
     final isPeak = AppConstants.peakHoursMorning.contains(hour) ||
         AppConstants.peakHoursEvening.contains(hour);
     final multiplier =
         AppConstants.transportTypeMultiplier[transportType] ?? 1.0;
-    final fare = (AppConstants.baseFare + distanceKm * AppConstants.ratePerKm) *
-        multiplier *
-        (isPeak ? AppConstants.peakHourMultiplier : 1.0);
-    return double.parse(fare.toStringAsFixed(2));
+    final peak = isPeak ? AppConstants.peakHourMultiplier : 1.0;
+    final base = AppConstants.baseFare * multiplier * peak;
+    final distance = distanceKm * AppConstants.ratePerKm * multiplier * peak;
+    final total = double.parse((base + distance).toStringAsFixed(2));
+    return (
+      base: double.parse(base.toStringAsFixed(2)),
+      distance: double.parse(distance.toStringAsFixed(2)),
+      total: total,
+    );
   }
 }

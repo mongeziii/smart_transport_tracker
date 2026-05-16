@@ -33,12 +33,60 @@ class AppConstants {
   static const String boxRoutes = 'routes_box';
   static const String boxUser = 'user_box';
 
+  /// Hive [boxRoutes] keys for last-synced transport payloads (offline UI).
+  static const String keyCachedStops = 'cached_stops_v1';
+  static const String keyCachedRoutes = 'cached_routes_v1';
+  static const String keyCachedAlerts = 'cached_alerts_v1';
+  static const String keyCachedVehicles = 'cached_vehicles_v1';
+
+  /// Pending Supabase writes when the device was offline (JSON maps).
+  static const String keyOfflineSyncQueue = 'offline_sync_queue_v1';
+
   // Settings keys
-  static const String keyThemeMode = 'theme_mode';
+  /// Hive key for [ThemeMode.name] (`system`, `light`, `dark`).
+  static const String keyThemeMode = 'themeMode';
   static const String keyLanguage = 'language_code';
   static const String keyOnboardingComplete = 'onboarding_complete';
+
+  /// User accepted Terms, Privacy, location, SOS & demo disclaimers (Hive bool).
+  static const String keyLegalAgreementAccepted = 'legal_agreement_accepted_v1';
+
+  /// ISO-8601 UTC when [keyLegalAgreementAccepted] was set.
+  static const String keyLegalAgreementAcceptedAt =
+      'legal_agreement_accepted_at_iso_v1';
+
+  /// Version string the user last agreed to; see [legalAgreementCurrentVersion].
+  static const String keyLegalAgreementVersion = 'legal_agreement_signed_version_v1';
+
+  /// Bump this when legal copy changes materially to require re-acceptance.
+  static const String legalAgreementCurrentVersion = '1.0';
+
   static const String keyNotificationsEnabled = 'notifications_enabled';
   static const String keyVoiceAssistantEnabled = 'voice_assistant_enabled';
+  static const String keyShakeSosEnabled = 'shake_sos_enabled';
+
+  /// Last successful pull of remote transport/ticket data (ISO-8601).
+  static const String keyLastDataSyncIso = 'last_data_sync_iso_v1';
+
+  /// Demo-only stored ZAR balance for UI (not a real wallet).
+  static const String keyDemoWalletBalanceZar = 'demo_wallet_balance_zar_v1';
+
+  /// Favorite route IDs for one-tap commute chips (Hive settings).
+  static const String keyCommuteAmFavoriteId = 'commute_am_favorite_id_v1';
+  static const String keyCommutePmFavoriteId = 'commute_pm_favorite_id_v1';
+
+  /// When true, prepend training alerts to [fetchAlerts] results.
+  static const String keyDemoIncidentDrill = 'demo_incident_drill_v1';
+
+  /// When true, seed sample tickets/favorites when lists are empty (even online).
+  static const String keyForceDemoSeed = 'force_demo_seed_v1';
+
+  /// Local-only log when panic mode starts (admin dashboard visibility).
+  static const String keyLocalSosLog = 'local_sos_events_v1';
+
+  /// Hive keys for personal emergency contact (SOS).
+  static const String keyEmergencyContactName = 'emergency_contact_name';
+  static const String keyEmergencyContactPhone = 'emergency_contact_phone';
 
   // Fare Calculation (ZAR)
   static const double baseFare = 12.00;

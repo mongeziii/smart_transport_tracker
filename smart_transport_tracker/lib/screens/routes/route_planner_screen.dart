@@ -8,12 +8,17 @@ import '../../core/constants/app_constants.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/transport_models.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/connectivity_providers.dart';
 import '../../providers/data_providers.dart';
 import '../../repositories/tickets_repository.dart';
 import '../../services/demo_data_service.dart';
+import '../../services/location_service.dart';
 import '../../services/routing_service.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../widgets/offline_ribbon.dart';
+import '../../widgets/maps/smart_transport_tile_layer.dart';
 
 class RoutePlannerScreen extends ConsumerStatefulWidget {
   const RoutePlannerScreen({super.key});
@@ -23,19 +28,53 @@ class RoutePlannerScreen extends ConsumerStatefulWidget {
       _RoutePlannerScreenState();
 }
 
-class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
+class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen>
+    with SingleTickerProviderStateMixin {
   final _from = TextEditingController(text: 'Durban Station');
   final _to = TextEditingController(text: 'Gateway Mall');
   String _transportType = 'taxi';
   bool _planning = false;
+  bool _fetchingLocation = false;
+  /// GPS origin when the user taps "Use current location".
+  LatLng? _originCoords;
   List<RoutePlan> _plans = const [];
   RoutePlan? _selected;
 
+  late final AnimationController _polylineCtrl;
+  late final Animation<double> _polylineAnim;
+
+  static const _distance = Distance();
+
+  @override
+  void initState() {
+    super.initState();
+    _polylineCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
+    _polylineAnim = CurvedAnimation(
+      parent: _polylineCtrl,
+      curve: Curves.easeOut,
+    );
+  }
+
   @override
   void dispose() {
+    _polylineCtrl.dispose();
     _from.dispose();
     _to.dispose();
     super.dispose();
+  }
+
+  void _selectRoute(RoutePlan plan) {
+    setState(() => _selected = plan);
+    _polylineCtrl.forward(from: 0);
+  }
+
+  List<LatLng> _animatedPoints(List<LatLng> points, double t) {
+    if (points.isEmpty) return [];
+    final n = (points.length * t).round().clamp(1, points.length);
+    return points.take(n).toList();
   }
 
   Future<void> _plan() async {
@@ -45,7 +84,7 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
       _plans = const [];
       _selected = null;
     });
-    final origin = _resolve(_from.text);
+    final origin = _originCoords ?? _resolve(_from.text);
     final destination = _resolve(_to.text);
     final results = await RoutingService.instance.planRoute(
       origin: origin,
@@ -58,6 +97,9 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
       _selected = results.isNotEmpty ? results.first : null;
       _planning = false;
     });
+    if (results.isNotEmpty) {
+      _polylineCtrl.forward(from: 0);
+    }
   }
 
   /// Resolve a free-text query to an approximate `LatLng`.
@@ -70,6 +112,93 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
       orElse: () => demo.first,
     );
     return LatLng(match.latitude, match.longitude);
+  }
+
+  /// Friendly label: nearest known stop, or a generic current-location label.
+  String _labelForPosition(LatLng position) {
+    final stops = DemoDataService.instance.stops;
+    TransportStop? nearest;
+    var bestM = double.infinity;
+    for (final stop in stops) {
+      final m = _distance(
+        position,
+        LatLng(stop.latitude, stop.longitude),
+      );
+      if (m < bestM) {
+        bestM = m;
+        nearest = stop;
+      }
+    }
+    if (nearest != null && bestM < 1500) {
+      return nearest.name;
+    }
+    return 'My location';
+  }
+
+  Future<void> _useCurrentLocation() async {
+    setState(() => _fetchingLocation = true);
+    final service = LocationService.instance;
+    final granted = await service.requestPermission();
+    if (!granted) {
+      if (!mounted) return;
+      setState(() => _fetchingLocation = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Location permission is off. Enable it in app settings, '
+            'or type a place name.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    LatLng? coords;
+    try {
+      final pos = await service.getCurrentPosition().timeout(
+        const Duration(seconds: 12),
+      );
+      if (pos != null) {
+        coords = LatLng(pos.latitude, pos.longitude);
+      }
+    } catch (_) {
+      coords = null;
+    }
+
+    if (coords == null) {
+      final fallback = await service.getCurrentLocation();
+      coords = fallback.dataOrNull;
+    }
+
+    if (!mounted) return;
+    setState(() => _fetchingLocation = false);
+
+    if (coords == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not read GPS. On the emulator, open Extended controls → '
+            'Location, set a point, then tap SET LOCATION.',
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 5),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _originCoords = coords;
+      _from.text = _labelForPosition(coords!);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('From set to ${_from.text}'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   Future<void> _saveFavorite() async {
@@ -94,16 +223,18 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
       destination: _to.text.trim(),
       fare: plan.fare,
       transportType: plan.transportType,
+      paymentMethod: 'card',
     );
     ref.invalidate(userTicketsProvider);
     ref.read(authProvider.notifier).awardPoints(AppConstants.pointsPerTrip);
     if (!mounted) return;
-    context.push('/home/ticket/${ticket.id}');
+    context.pushReplacement('/home/booking-confirmation', extra: ticket);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final online = ref.watch(deviceOnlineProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -120,66 +251,92 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            const OfflineRibbon(),
             // Form
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _from,
-                    decoration: const InputDecoration(
-                      labelText: 'From',
-                      prefixIcon: Icon(Icons.trip_origin_rounded),
+              child: PremiumCard(
+                padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+                radius: 20,
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _from,
+                      onChanged: (_) {
+                        if (_originCoords != null) {
+                          setState(() => _originCoords = null);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        labelText: 'From',
+                        prefixIcon: const Icon(Icons.trip_origin_rounded),
+                        suffixIcon: _fetchingLocation
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              )
+                            : IconButton(
+                                tooltip: 'Use current location',
+                                icon: const Icon(Icons.my_location_rounded),
+                                onPressed: _useCurrentLocation,
+                              ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _to,
-                    decoration: const InputDecoration(
-                      labelText: 'To',
-                      prefixIcon: Icon(Icons.location_on_rounded),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _to,
+                      decoration: const InputDecoration(
+                        labelText: 'To',
+                        prefixIcon: Icon(Icons.location_on_rounded),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 40,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final t in const [
-                          'taxi',
-                          'minibus',
-                          'bus',
-                          'rapid'
-                        ])
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(t[0].toUpperCase() + t.substring(1)),
-                              selected: _transportType == t,
-                              onSelected: (_) =>
-                                  setState(() => _transportType = t),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 40,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          for (final t in const [
+                            'taxi',
+                            'minibus',
+                            'bus',
+                            'rapid'
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(t[0].toUpperCase() + t.substring(1)),
+                                selected: _transportType == t,
+                                onSelected: (_) =>
+                                    setState(() => _transportType = t),
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    onPressed: _planning ? null : _plan,
-                    icon: _planning
-                        ? const SizedBox(
-                            height: 18,
-                            width: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.search_rounded),
-                    label: Text(_planning ? 'Planning…' : 'Find routes'),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _planning ? null : _plan,
+                      icon: _planning
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.search_rounded),
+                      label: Text(_planning ? 'Planning…' : 'Find routes'),
+                    ),
+                  ],
+                ),
               ),
             ),
 
@@ -188,60 +345,134 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
             // Map preview
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: SizedBox(
-                  height: 220,
-                  child: _selected == null
-                      ? Container(
-                          color: theme.dividerColor.withValues(alpha: 0.3),
-                          alignment: Alignment.center,
-                          child: const Text('Plan a trip to see the map'),
-                        )
-                      : FlutterMap(
-                          options: MapOptions(
-                            initialCenter: _selected!.points.first,
-                            initialZoom: 13,
-                            interactionOptions: const InteractionOptions(
-                              flags: InteractiveFlag.pinchZoom |
-                                  InteractiveFlag.drag,
-                            ),
+              child: PremiumCard(
+                padding: EdgeInsets.zero,
+                radius: 18,
+                showBorder: false,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: SizedBox(
+                    height: 220,
+                    child: _selected == null
+                        ? Container(
+                            color: theme.dividerColor.withValues(alpha: 0.3),
+                            alignment: Alignment.center,
+                            child: const Text('Plan a trip to see the map'),
+                          )
+                        : Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              FlutterMap(
+                                options: MapOptions(
+                                  initialCenter: _selected!.points.first,
+                                  initialZoom: 13,
+                                  interactionOptions: const InteractionOptions(
+                                    flags: InteractiveFlag.pinchZoom |
+                                        InteractiveFlag.drag,
+                                  ),
+                                ),
+                                children: [
+                                  const SmartTransportTileLayer(
+                                    userAgentPackageName:
+                                        'com.example.smart_transport',
+                                  ),
+                                  AnimatedBuilder(
+                                    animation: _polylineAnim,
+                                    builder: (context, _) {
+                                      return PolylineLayer(
+                                        polylines: [
+                                          for (final p in _plans)
+                                            if (p.points.length >= 2)
+                                              Polyline(
+                                                points: p.id == _selected!.id
+                                                    ? _animatedPoints(
+                                                        p.points,
+                                                        _polylineAnim.value,
+                                                      )
+                                                    : p.points,
+                                                color: p.id == _selected!.id
+                                                    ? AppColors.secondary
+                                                    : AppColors.primary
+                                                        .withValues(
+                                                            alpha: 0.35),
+                                                strokeWidth: p.id ==
+                                                        _selected!.id
+                                                    ? 6
+                                                    : 3.5,
+                                                borderStrokeWidth: p.id ==
+                                                        _selected!.id
+                                                    ? 2
+                                                    : 1,
+                                                borderColor: AppThemeColors
+                                                    .navyPrimary
+                                                    .withValues(alpha: 0.55),
+                                                isDotted:
+                                                    p.id != _selected!.id,
+                                              ),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                  MarkerLayer(
+                                    markers: [
+                                      Marker(
+                                        point: _selected!.points.first,
+                                        width: 28,
+                                        height: 28,
+                                        child: Semantics(
+                                          label: 'Trip start',
+                                          child: const _PointDot(
+                                            color: AppColors.success,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ),
+                                      Marker(
+                                        point: _selected!.points.last,
+                                        width: 28,
+                                        height: 28,
+                                        child: Semantics(
+                                          label: 'Trip end',
+                                          child: const _PointDot(
+                                            color: AppColors.danger,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              if (!online)
+                                Positioned(
+                                  left: 8,
+                                  right: 8,
+                                  top: 8,
+                                  child: IgnorePointer(
+                                    child: Material(
+                                      borderRadius: BorderRadius.circular(10),
+                                      color: theme.colorScheme.surface
+                                          .withValues(alpha: 0.92),
+                                      elevation: 1,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 8,
+                                        ),
+                                        child: Text(
+                                          'Offline — map shows cached tiles only where you have visited before.',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                          children: [
-                            TileLayer(
-                              urlTemplate: AppConstants.mapTileUrl,
-                              userAgentPackageName:
-                                  'com.example.smart_transport',
-                            ),
-                            PolylineLayer(
-                              polylines: [
-                                Polyline(
-                                  points: _selected!.points,
-                                  color: AppColors.primary,
-                                  strokeWidth: 5,
-                                ),
-                              ],
-                            ),
-                            MarkerLayer(
-                              markers: [
-                                Marker(
-                                  point: _selected!.points.first,
-                                  width: 24,
-                                  height: 24,
-                                  child: const _PointDot(
-                                      color: AppColors.success),
-                                ),
-                                Marker(
-                                  point: _selected!.points.last,
-                                  width: 24,
-                                  height: 24,
-                                  child: const _PointDot(
-                                      color: AppColors.danger),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                  ),
                 ),
               ),
             ),
@@ -267,7 +498,7 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
                         return _RoutePlanCard(
                           plan: p,
                           selected: isSelected,
-                          onTap: () => setState(() => _selected = p),
+                          onTap: () => _selectRoute(p),
                           onBuy: () => _buyTicket(p),
                         );
                       },
@@ -281,16 +512,20 @@ class _RoutePlannerScreenState extends ConsumerState<RoutePlannerScreen> {
 }
 
 class _PointDot extends StatelessWidget {
-  const _PointDot({required this.color});
+  const _PointDot({
+    required this.color,
+    this.shape = BoxShape.circle,
+  });
 
   final Color color;
+  final BoxShape shape;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: color,
-        shape: BoxShape.circle,
+        shape: shape,
         border: Border.all(color: Colors.white, width: 3),
       ),
     );
@@ -378,7 +613,7 @@ class _RoutePlanCard extends StatelessWidget {
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: onBuy,
-                      icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                      icon: const Icon(Icons.confirmation_number_outlined, size: 18),
                       label: const Text('Buy ticket'),
                     ),
                   ),

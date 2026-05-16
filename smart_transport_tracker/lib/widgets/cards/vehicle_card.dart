@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/utils/formatters.dart';
 import '../../models/vehicle.dart';
+import '../../theme/app_colors.dart';
 import '../common/common_widgets.dart';
 
 class VehicleCard extends StatelessWidget {
@@ -10,20 +11,39 @@ class VehicleCard extends StatelessWidget {
     required this.vehicle,
     this.distanceMeters,
     this.onTap,
+    this.onLongPress,
+    this.selected = false,
+    this.delayLabel,
+    this.delayColor,
+    this.showBookedBadge = false,
   });
 
   final Vehicle vehicle;
   final double? distanceMeters;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool selected;
+  /// Short AI delay hint, e.g. "+6 min".
+  final String? delayLabel;
+  final Color? delayColor;
+  final bool showBookedBadge;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: selected ? theme.colorScheme.primary : theme.dividerColor,
+          width: selected ? 2 : 1,
+        ),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -59,6 +79,21 @@ class VehicleCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (delayLabel != null && delayColor != null) ...[
+                          const SizedBox(width: 6),
+                          StatusBadge(
+                            label: delayLabel!,
+                            color: delayColor!,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        if (showBookedBadge) ...[
+                          const SizedBox(width: 6),
+                          const StatusBadge(
+                            label: 'Your ride',
+                            color: AppColors.success,
+                          ),
+                        ],
                         const SizedBox(width: 8),
                         StatusBadge(
                           label: vehicle.status.label,

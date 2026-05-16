@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/navigation/app_navigation.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/app_providers.dart';
+import '../../theme/app_colors.dart';
+import '../../widgets/common/common_widgets.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -41,7 +44,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         );
     if (!mounted) return;
     if (ok) {
-      context.go('/home');
+      final target =
+          AppNavigation.redirectFromUri(GoRouterState.of(context).uri);
+      final user = ref.read(authProvider).user;
+      context.go(AppNavigation.postAuthLocation(
+        user: user,
+        redirectTarget: target,
+      ));
     } else {
       final err = ref.read(authProvider).error ?? 'Sign up failed';
       ScaffoldMessenger.of(context).showSnackBar(
@@ -56,15 +65,56 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final loading = ref.watch(authProvider).loading;
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(title: const Text('Sign up')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: AppColors.cardGradient,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      height: 48,
+                      width: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.directions_bus_filled_rounded,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        'Join Smart Transport',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              PremiumCard(
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+            radius: 22,
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Text(
                   'Create your account',
                   style: theme.textTheme.headlineSmall
@@ -172,14 +222,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           tapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
                         ),
-                        onPressed: () => context.go('/login'),
+                        onPressed: () {
+                          final from =
+                              AppNavigation.redirectFromUri(
+                                  GoRouterState.of(context).uri);
+                          context.go(
+                            '/login${from != null ? AppNavigation.redirectQuery(from) : ''}',
+                          );
+                        },
                         child: const Text('Sign in'),
                       ),
                     ],
                   ),
                 ),
-              ],
+                ],
+              ),
             ),
+          ),
+            ],
           ),
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/navigation/app_navigation.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_colors.dart';
 
@@ -18,11 +19,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _bootstrap();
+    // Auth init must not run during [initState]/build (Riverpod restriction).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
   }
 
   Future<void> _bootstrap() async {
-    await Future.delayed(const Duration(milliseconds: 1800));
+    await Future.wait([
+      Future.delayed(const Duration(milliseconds: 1800)),
+      ref.read(authProvider.notifier).initialized,
+    ]);
     if (!mounted) return;
 
     final settings = ref.read(settingsProvider);
@@ -30,10 +35,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
     if (!settings.onboardingComplete) {
       context.go('/onboarding');
+    } else if (!settings.isLegalAgreementCurrent) {
+      context.go('/legal-agreement');
     } else if (!auth.isAuthenticated) {
       context.go('/login');
     } else {
-      context.go('/home');
+      context.go(AppNavigation.postAuthLocation(
+        user: auth.user,
+        redirectTarget: null,
+      ));
     }
   }
 

@@ -41,7 +41,57 @@ flutter pub get
 flutter run
 ```
 
-The app boots in **demo mode** by default: realistic Durban data, simulated realtime, and a working AI engine — no Supabase or API keys needed.
+### Start emulator from terminal (Windows)
+
+`emulator` is **not** on your PATH unless you add it. Use **full paths**, or run from `scripts/`:
+
+```bat
+cd scripts
+start_emulator.cmd
+```
+
+In **PowerShell**, the current folder is not on the command path — use **`.\`**:
+
+```powershell
+cd scripts
+.\start_emulator.cmd
+```
+
+Optional other AVD: `.\start_emulator.cmd MyAvdName` (PowerShell) or `start_emulator.cmd MyAvdName` (cmd.exe).  
+`"%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe" -list-avds`
+
+### Android emulator (Google / Supabase “can’t reach server”)
+
+**First, fully close the emulator**, then start it again with **Google DNS** (see `scripts/start_emulator.cmd`):
+
+```powershell
+cd scripts
+.\start_emulator.cmd
+```
+
+(Command Prompt: same `cd`, then `start_emulator.cmd` — no `.\` needed.)
+
+The script passes **`-dns-server 8.8.8.8,8.8.4.4`**, which often fixes **“can’t reach server”** / **“problem communicating with Google servers”** on Windows when the AVD’s default DNS is broken.
+
+**If it still fails — use your PC’s network instead of the AVD:**
+
+```bash
+flutter run -d chrome
+```
+
+Chrome uses the host OS DNS; Supabase login should work if your **Windows** browser can reach the internet.
+
+Play Store images (e.g. **Pixel 7a API 35**) still need working Google endpoints for Play Services. After boot:
+
+1. From `scripts/` run **`.\emulator_network_fix.cmd`** (PowerShell) or **`emulator_network_fix.cmd`** (Command Prompt)
+2. In the emulator open **Chrome → https://www.google.com**
+3. **Device Manager → ⋮ on the AVD → Cold Boot Now** (or **Wipe Data**)
+4. On **Windows**: disable **VPN**; try another Wi‑Fi if restricted
+5. **Play Store** → install **Google Play system update** / **Play Services** if offered
+
+The app’s `.env` / Supabase calls only work after the **emulator** (or **Chrome** when using `flutter run -d chrome`) can reach HTTPS reliably.
+
+For **offline UI** without cloud auth, use **Continue as guest** on the login screen, or set `ENABLE_DEMO_MODE=true` in `.env` (see `.env.example`).
 
 > ℹ️ The repo intentionally ships only `lib/`, `test/`, the Supabase schema, plus a minimal `AndroidManifest.xml` / `Info.plist`. Running `flutter create .` once fills in the generated host projects (`android/build.gradle`, `ios/Runner.xcodeproj`, …) without touching your Dart code.
 
@@ -82,6 +132,21 @@ If `SUPABASE_URL` contains `demo.supabase.co` (the default), the app automatical
 ### iOS extras
 
 If you build for iOS, run `cd ios && pod install` once. The bundled `Info.plist` already contains the camera, microphone, location, and speech-recognition usage descriptions.
+
+### Android: `Could not locate aapt` (after `assembleDebug`)
+
+`aapt` / `aapt2` ship in **Android SDK Build-Tools**. Install them and re-run from the **project root** (folder that contains `pubspec.yaml`, **not** `scripts/`):
+
+1. **Android Studio** → *Settings* → *Android SDK* → **SDK Tools** → check **Android SDK Build-Tools** → Apply.  
+   Or run from `scripts/`: **`.\install_android_build_tools.cmd`** (PowerShell) / `install_android_build_tools.cmd` (cmd). `sdkmanager` needs a JDK whose folder contains **`bin\java.exe`** (an empty `jbr` tree is not enough). The script checks that file, then tries **Toolbox** installs, **Eclipse Temurin**, and **Microsoft JDK** under `Program Files`. If Android Studio’s `jbr` is missing `bin\java.exe`, open Android Studio once to finish setup or install a JDK 17+ and set **JAVA_HOME** to that root folder.
+
+2. Set user env vars (Windows **Settings → System → About → Advanced system settings → Environment variables**):
+   - `ANDROID_HOME` = `C:\Users\<You>\AppData\Local\Android\Sdk`
+   - `ANDROID_SDK_ROOT` = same path
+   - `JAVA_HOME` = e.g. `C:\Program Files\Android\Android Studio\jbr` (the JDK bundled with Android Studio; required for Gradle / `sdkmanager`)  
+   Then **close and reopen** the terminal / IDE.
+
+3. `flutter doctor -v` — confirm Android toolchain shows SDK + build-tools.
 
 ---
 

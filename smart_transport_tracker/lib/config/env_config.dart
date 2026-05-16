@@ -34,9 +34,12 @@ class EnvConfig {
       double.tryParse(_get('DEFAULT_LNG')) ?? 31.0218;
 
   static bool get isDemoMode {
-    final value = _get('ENABLE_DEMO_MODE', fallback: 'true').toLowerCase();
+    final value = _get('ENABLE_DEMO_MODE', fallback: 'false').toLowerCase();
     return value == 'true' || supabaseUrl.contains('demo.supabase.co');
   }
+
+  /// Alias for [isDemoMode] (reads `ENABLE_DEMO_MODE` from `.env`).
+  static bool get demoMode => isDemoMode;
 
   static bool get voiceAssistantEnabled =>
       _get('ENABLE_VOICE_ASSISTANT', fallback: 'true').toLowerCase() == 'true';

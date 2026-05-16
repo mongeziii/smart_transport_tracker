@@ -21,10 +21,13 @@ create table if not exists public.users (
   avatar_url text,
   preferred_language text default 'en',
   loyalty_points integer not null default 0,
+  role text not null default 'user',
   created_at timestamptz not null default now()
 );
 
 create index if not exists users_email_idx on public.users (email);
+
+alter table public.users add column if not exists role text not null default 'user';
 
 -- Auto-create a profile row when auth.users gets a new row.
 create or replace function public.handle_new_user()
@@ -96,6 +99,9 @@ create table if not exists public.vehicles (
   latitude double precision not null default 0,
   longitude double precision not null default 0,
   heading numeric(6,2) not null default 0,
+  route_progress numeric(8,6) not null default 0
+    check (route_progress >= 0 and route_progress <= 1),
+  simulation_enabled boolean not null default true,
   updated_at timestamptz not null default now()
 );
 
@@ -125,7 +131,9 @@ create table if not exists public.alerts (
   severity text not null default 'info'
     check (severity in ('info','warning','danger')),
   route_id uuid references public.routes(id) on delete cascade,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  acknowledged_at timestamptz,
+  flagged boolean not null default false
 );
 
 create index if not exists alerts_created_at_idx
@@ -141,13 +149,14 @@ create table if not exists public.tickets (
   route_name text not null,
   origin text,
   destination text,
-  qr_code text not null unique,
   fare numeric(10,2) not null default 0,
   transport_type text not null default 'taxi',
   valid_until timestamptz not null,
   status text not null default 'active'
     check (status in ('active','used','expired','cancelled')),
-  purchased_at timestamptz not null default now()
+  purchased_at timestamptz not null default now(),
+  payment_method text default 'card',
+  booking_reference text
 );
 
 create index if not exists tickets_user_idx on public.tickets (user_id);
@@ -241,23 +250,79 @@ create policy "ratings_owner_write" on public.ratings
 drop policy if exists "ratings_public_read" on public.ratings;
 create policy "ratings_public_read" on public.ratings for select using (true);
 
+-- Admin dashboard (see migrations/20260514120000_admin_rls_alerts.sql)
+drop policy if exists "tickets_admin_select" on public.tickets;
+create policy "tickets_admin_select" on public.tickets
+  for select using (
+    exists (
+      select 1 from public.users u
+      where u.id = auth.uid() and u.role = 'admin'
+    )
+  );
+
+drop policy if exists "users_admin_select" on public.users;
+create policy "users_admin_select" on public.users
+  for select using (
+    exists (
+      select 1 from public.users u
+      where u.id = auth.uid() and u.role = 'admin'
+    )
+  );
+
+drop policy if exists "alerts_admin_update" on public.alerts;
+create policy "alerts_admin_update" on public.alerts
+  for update using (
+    exists (
+      select 1 from public.users u
+      where u.id = auth.uid() and u.role = 'admin'
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.users u
+      where u.id = auth.uid() and u.role = 'admin'
+    )
+  );
+
 -- =============================================================
 -- 9. Realtime: enable on the tables the app subscribes to
 -- =============================================================
 alter publication supabase_realtime add table public.vehicles;
 alter publication supabase_realtime add table public.vehicle_locations;
 alter publication supabase_realtime add table public.alerts;
+alter publication supabase_realtime add table public.tickets;
 
 -- =============================================================
--- 10. Seed demo data (Durban-centric)
+-- 11. Tickets: payment fields (replaces QR column on existing DBs)
+--     Mirror of supabase/migrations/20260513120000_tickets_payment_fields.sql
+--     for manual SQL editor runs. Prefer `supabase db push` / migrations in CI.
 -- =============================================================
-insert into public.routes (id, name, origin, destination, transport_type, distance_km, estimated_minutes, fare)
+alter table public.tickets add column if not exists payment_method text default 'card';
+alter table public.tickets add column if not exists booking_reference text;
+
+update public.tickets
+set booking_reference = upper(substring(replace(id::text, '-', '') from 1 for 8))
+where coalesce(trim(booking_reference), '') = '';
+
+alter table public.tickets drop column if exists qr_code;
+
+-- =============================================================
+-- 12. Seed demo data (Durban-centric)
+-- =============================================================
+insert into public.routes (id, name, origin, destination, transport_type, distance_km, estimated_minutes, fare, polyline)
 values
-  ('00000000-0000-0000-0000-000000000001', 'CBD ↔ uShaka', 'Durban Station', 'uShaka Marine', 'minibus', 3.2, 14, 14.00),
-  ('00000000-0000-0000-0000-000000000002', 'CBD ↔ Gateway', 'Durban Station', 'Gateway Mall',  'bus', 18.5, 35, 28.00),
-  ('00000000-0000-0000-0000-000000000003', 'UKZN ↔ Berea',  'UKZN Howard College', 'Berea Centre', 'taxi', 4.6, 18, 16.00),
-  ('00000000-0000-0000-0000-000000000004', 'Pavilion ↔ CBD','Pavilion Mall', 'Workshop Mall', 'rapid', 12.4, 24, 22.00)
+  ('00000000-0000-0000-0000-000000000001', 'CBD ↔ uShaka', 'Durban Station', 'uShaka Marine', 'minibus', 3.2, 14, 14.00,
+   '[{"lat":-29.8579,"lng":31.0292},{"lat":-29.8624,"lng":31.0360},{"lat":-29.8676,"lng":31.0440}]'::jsonb),
+  ('00000000-0000-0000-0000-000000000002', 'CBD ↔ Gateway', 'Durban Station', 'Gateway Mall',  'bus', 18.5, 35, 28.00,
+   '[{"lat":-29.8579,"lng":31.0292},{"lat":-29.8000,"lng":31.0500},{"lat":-29.7600,"lng":31.0600},{"lat":-29.7257,"lng":31.0697}]'::jsonb),
+  ('00000000-0000-0000-0000-000000000003', 'UKZN ↔ Berea',  'UKZN Howard College', 'Berea Centre', 'taxi', 4.6, 18, 16.00,
+   '[{"lat":-29.8662,"lng":30.9777},{"lat":-29.8550,"lng":30.9900},{"lat":-29.8466,"lng":31.0019}]'::jsonb),
+  ('00000000-0000-0000-0000-000000000004', 'Pavilion ↔ CBD','Pavilion Mall', 'Workshop Mall', 'rapid', 12.4, 24, 22.00,
+   '[{"lat":-29.8194,"lng":30.9252},{"lat":-29.8400,"lng":30.9700},{"lat":-29.8556,"lng":31.0214}]'::jsonb)
 on conflict (id) do nothing;
+
+-- Full simulation (functions, fleet seed, pg_cron):
+-- supabase/migrations/20260515160000_vehicle_simulation.sql
 
 insert into public.stops (stop_name, latitude, longitude, address) values
   ('Durban Station', -29.8579, 31.0292, 'NMR Avenue, Durban'),

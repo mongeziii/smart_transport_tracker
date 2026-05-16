@@ -28,6 +28,10 @@ class AppStrings {
       'no_alerts': 'No active alerts',
       'find_routes': 'Find routes',
       'buy_ticket': 'Buy ticket',
+      'appearance': 'Appearance',
+      'light_mode': 'Light mode',
+      'dark_mode': 'Dark mode',
+      'auto': 'Auto',
     },
     'zu': {
       'app_name': 'I-Smart Transport',
@@ -48,6 +52,10 @@ class AppStrings {
       'no_alerts': 'Azikho izexwayiso',
       'find_routes': 'Thola imizila',
       'buy_ticket': 'Thenga ithikithi',
+      'appearance': 'Isimo',
+      'light_mode': 'Imodi ekhanyayo',
+      'dark_mode': 'Imodi emnyama',
+      'auto': 'Ngokwezintelo',
     },
   };
 

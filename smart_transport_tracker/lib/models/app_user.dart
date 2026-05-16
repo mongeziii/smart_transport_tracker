@@ -10,10 +10,13 @@ class AppUser extends Equatable {
     this.loyaltyPoints = 0,
     this.preferredLanguage = 'en',
     this.createdAt,
+    this.role = 'user',
   });
 
   final String id;
   final String email;
+  /// `'admin'` or `'user'` (from `public.users.role`).
+  final String role;
   final String? fullName;
   final String? phoneNumber;
   final String? avatarUrl;
@@ -32,6 +35,16 @@ class AppUser extends Equatable {
   String get displayName =>
       fullName?.trim().isNotEmpty == true ? fullName! : email.split('@').first;
 
+  /// True when [role] is admin (case- and whitespace-insensitive).
+  bool get isAdmin {
+    final r = role.trim().toLowerCase();
+    return r == 'admin' || r == 'administrator';
+  }
+
+  /// Local guest session (no Supabase auth); must not be restored from Hive on cold start.
+  bool get isGuest =>
+      id.startsWith('guest-') || email.trim().toLowerCase() == 'guest@local';
+
   AppUser copyWith({
     String? id,
     String? email,
@@ -41,6 +54,7 @@ class AppUser extends Equatable {
     int? loyaltyPoints,
     String? preferredLanguage,
     DateTime? createdAt,
+    String? role,
   }) {
     return AppUser(
       id: id ?? this.id,
@@ -51,6 +65,7 @@ class AppUser extends Equatable {
       loyaltyPoints: loyaltyPoints ?? this.loyaltyPoints,
       preferredLanguage: preferredLanguage ?? this.preferredLanguage,
       createdAt: createdAt ?? this.createdAt,
+      role: role != null ? normalizeAppRole(role) : this.role,
     );
   }
 
@@ -66,6 +81,7 @@ class AppUser extends Equatable {
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,
+      role: normalizeAppRole(json['role']),
     );
   }
 
@@ -78,6 +94,7 @@ class AppUser extends Equatable {
         'loyalty_points': loyaltyPoints,
         'preferred_language': preferredLanguage,
         'created_at': createdAt?.toIso8601String(),
+        'role': role,
       };
 
   @override
@@ -90,5 +107,16 @@ class AppUser extends Equatable {
         loyaltyPoints,
         preferredLanguage,
         createdAt,
+        role,
       ];
+}
+
+/// Normalizes `public.users.role` for app logic and JSON cache.
+String normalizeAppRole(Object? raw) {
+  final s = raw?.toString().trim().toLowerCase() ?? '';
+  if (s.isEmpty) return 'user';
+  if (s == 'admin' || s == 'administrator' || s == 'superadmin') {
+    return 'admin';
+  }
+  return s;
 }

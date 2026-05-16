@@ -1,59 +1,49 @@
 import 'package:flutter/material.dart';
 
-/// Centralised colour palette. Keeping these as pure tokens means
-/// the theme files stay declarative and the rest of the app never
-/// reaches for raw hex codes.
+import 'app_theme.dart';
+
+/// Semantic aliases for widgets that predate [AppThemeColors].
 class AppColors {
   AppColors._();
 
-  // Brand
-  static const Color primary = Color(0xFF1E88E5); // confident blue
-  static const Color primaryDark = Color(0xFF1565C0);
-  static const Color secondary = Color(0xFF00BFA5); // teal accent
-  static const Color tertiary = Color(0xFFFFB300); // amber
+  static const Color primary = AppThemeColors.navyPrimary;
+  static const Color primaryDark = Color(0xFF12121F);
+  static const Color secondary = AppThemeColors.navyMid;
+  static const Color tertiary = Color(0xFFFFB300);
 
-  // Semantic
   static const Color success = Color(0xFF22C55E);
   static const Color warning = Color(0xFFF59E0B);
   static const Color danger = Color(0xFFEF4444);
-  static const Color info = Color(0xFF3B82F6);
+  static const Color info = AppThemeColors.infoText;
 
-  // Light theme
-  static const Color lightBg = Color(0xFFF6F8FB);
-  static const Color lightSurface = Colors.white;
-  static const Color lightSurfaceAlt = Color(0xFFF1F4F9);
-  static const Color lightBorder = Color(0xFFE3E8EF);
-  static const Color lightText = Color(0xFF0F172A);
-  static const Color lightSubtext = Color(0xFF64748B);
+  static const Color lightBg = AppThemeColors.bgPage;
+  static const Color lightSurface = AppThemeColors.bgCard;
+  static const Color lightSurfaceAlt = AppThemeColors.bgChip;
+  static const Color lightBorder = AppThemeColors.borderLight;
+  static const Color lightText = AppThemeColors.textPrimary;
+  static const Color lightSubtext = AppThemeColors.textSecondary;
 
-  // Dark theme
-  static const Color darkBg = Color(0xFF0B1220);
-  static const Color darkSurface = Color(0xFF111A2C);
-  static const Color darkSurfaceAlt = Color(0xFF182238);
-  static const Color darkBorder = Color(0xFF243049);
-  static const Color darkText = Color(0xFFE2E8F0);
-  static const Color darkSubtext = Color(0xFF94A3B8);
+  static const Color darkBg = AppThemeColors.darkPage;
+  static const Color darkSurface = AppThemeColors.darkCard;
+  static const Color darkSurfaceAlt = AppThemeColors.darkInput;
+  static const Color darkBorder = AppThemeColors.darkBorder;
+  static const Color darkText = AppThemeColors.darkText;
+  static const Color darkSubtext = AppThemeColors.darkTextSecondary;
 
-  // Gradients
-  static const LinearGradient primaryGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF1E88E5), Color(0xFF00BFA5)],
-  );
+  static const LinearGradient primaryGradient = AppThemeColors.navyHero;
 
   static const LinearGradient sunsetGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFFF7A59), Color(0xFFFFB300)],
+    colors: [Color(0xFF2D3A5A), Color(0xFF3D4A6A)],
   );
 
   static const LinearGradient cardGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF1E88E5), Color(0xFF1565C0)],
+    colors: [AppThemeColors.navyPrimary, AppThemeColors.navyMid],
   );
 
-  // Occupancy
   static const Color occLow = Color(0xFF22C55E);
   static const Color occMedium = Color(0xFFF59E0B);
   static const Color occHigh = Color(0xFFEF4444);

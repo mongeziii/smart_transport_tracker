@@ -8,11 +8,13 @@ import 'core/constants/app_constants.dart';
 import 'core/utils/app_logger.dart';
 import 'localization/app_strings.dart';
 import 'providers/app_providers.dart';
-import 'routes/app_router.dart';
+import 'routes/app_router.dart' show goRouterProvider;
+import 'services/connectivity_service.dart';
 import 'services/local_storage_service.dart';
 import 'services/notification_service.dart';
 import 'services/supabase_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/shake_sos_host.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,12 +30,18 @@ Future<void> main() async {
   } catch (_) {
     AppLogger.w('No .env found; using built-in defaults.');
   }
-
   await LocalStorageService.instance.init();
   await SupabaseService.instance.init();
+  await ConnectivityService.instance.init();
   await NotificationService.instance.init();
 
-  runApp(const ProviderScope(child: SmartTransportApp()));
+  // ProviderScope must wrap any widget that uses Riverpod providers
+  // (including [goRouterProvider], auth, settings, data providers).
+  runApp(
+    const ProviderScope(
+      child: SmartTransportApp(),
+    ),
+  );
 }
 
 class SmartTransportApp extends ConsumerWidget {
@@ -42,7 +50,10 @@ class SmartTransportApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-    final router = AppRouter.build(ref);
+    // Single GoRouter instance from [goRouterProvider]; use read so theme /
+    // locale rebuilds do not re-subscribe to the router provider. Redirects
+    // still refresh via that provider's internal [ValueNotifier].
+    final router = ref.read(goRouterProvider);
 
     return MaterialApp.router(
       title: AppConstants.appName,
@@ -57,6 +68,11 @@ class SmartTransportApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (context, child) {
+        return ShakeSosHost(
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       routerConfig: router,
     );
   }

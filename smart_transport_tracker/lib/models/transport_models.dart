@@ -147,6 +147,24 @@ class RoutePlan extends Equatable {
       [id, summary, distanceMeters, durationSeconds, fare, transportType];
 }
 
+/// Planner → payment: [RoutePlan] plus labels shown on the payment screen.
+class PaymentTripContext extends Equatable {
+  const PaymentTripContext({
+    required this.plan,
+    required this.origin,
+    required this.destination,
+  });
+
+  final RoutePlan plan;
+  final String origin;
+  final String destination;
+
+  String get routeTitle => '$origin → $destination';
+
+  @override
+  List<Object?> get props => [plan, origin, destination];
+}
+
 enum AlertSeverity { info, warning, danger }
 
 extension AlertSeverityX on AlertSeverity {
@@ -165,6 +183,8 @@ class TransportAlert extends Equatable {
     required this.severity,
     this.routeId,
     this.createdAt,
+    this.acknowledgedAt,
+    this.flagged = false,
   });
 
   final String id;
@@ -173,6 +193,9 @@ class TransportAlert extends Equatable {
   final AlertSeverity severity;
   final String? routeId;
   final DateTime? createdAt;
+  /// Set when an admin acknowledges the alert in the operator dashboard.
+  final DateTime? acknowledgedAt;
+  final bool flagged;
 
   factory TransportAlert.fromJson(Map<String, dynamic> json) {
     return TransportAlert(
@@ -184,12 +207,44 @@ class TransportAlert extends Equatable {
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,
+      acknowledgedAt: json['acknowledged_at'] != null
+          ? DateTime.tryParse(json['acknowledged_at'].toString())
+          : null,
+      flagged: json['flagged'] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'message': message,
+        'severity': severity.name,
+        if (routeId != null) 'route_id': routeId,
+        if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+        if (acknowledgedAt != null)
+          'acknowledged_at': acknowledgedAt!.toIso8601String(),
+        'flagged': flagged,
+      };
+
+  TransportAlert copyWith({
+    DateTime? acknowledgedAt,
+    bool? flagged,
+  }) {
+    return TransportAlert(
+      id: id,
+      title: title,
+      message: message,
+      severity: severity,
+      routeId: routeId,
+      createdAt: createdAt,
+      acknowledgedAt: acknowledgedAt ?? this.acknowledgedAt,
+      flagged: flagged ?? this.flagged,
     );
   }
 
   @override
   List<Object?> get props =>
-      [id, title, message, severity, routeId, createdAt];
+      [id, title, message, severity, routeId, createdAt, acknowledgedAt, flagged];
 }
 
 enum TicketStatus { active, used, expired, cancelled }
@@ -213,7 +268,6 @@ class Ticket extends Equatable {
     required this.id,
     required this.userId,
     required this.routeName,
-    required this.qrCode,
     required this.fare,
     required this.validUntil,
     required this.status,
@@ -222,6 +276,8 @@ class Ticket extends Equatable {
     this.destination,
     this.transportType = 'taxi',
     this.purchasedAt,
+    this.paymentMethod = 'card',
+    this.bookingReference = '',
   });
 
   final String id;
@@ -230,12 +286,15 @@ class Ticket extends Equatable {
   final String routeName;
   final String? origin;
   final String? destination;
-  final String qrCode;
   final double fare;
   final DateTime validUntil;
   final TicketStatus status;
   final String transportType;
   final DateTime? purchasedAt;
+  /// `card` or `cash`
+  final String paymentMethod;
+  /// First 8 hex chars of the ticket UUID, uppercased.
+  final String bookingReference;
 
   bool get isValid =>
       status == TicketStatus.active && validUntil.isAfter(DateTime.now());
@@ -247,23 +306,28 @@ class Ticket extends Equatable {
         'route_name': routeName,
         'origin': origin,
         'destination': destination,
-        'qr_code': qrCode,
         'fare': fare,
         'valid_until': validUntil.toIso8601String(),
         'status': status.name,
         'transport_type': transportType,
         'purchased_at': purchasedAt?.toIso8601String(),
+        'payment_method': paymentMethod,
+        'booking_reference': bookingReference,
       };
 
   factory Ticket.fromJson(Map<String, dynamic> json) {
+    final idStr = json['id'].toString();
+    final ref = json['booking_reference'] as String?;
+    final bookingRef = (ref != null && ref.isNotEmpty)
+        ? ref
+        : _bookingRefFromId(idStr);
     return Ticket(
-      id: json['id'].toString(),
+      id: idStr,
       userId: json['user_id'].toString(),
       routeId: json['route_id']?.toString(),
       routeName: json['route_name'] as String? ?? '',
       origin: json['origin'] as String?,
       destination: json['destination'] as String?,
-      qrCode: json['qr_code'] as String? ?? '',
       fare: (json['fare'] as num?)?.toDouble() ?? 0,
       validUntil: DateTime.tryParse(json['valid_until'].toString()) ??
           DateTime.now().add(const Duration(hours: 4)),
@@ -272,12 +336,20 @@ class Ticket extends Equatable {
       purchasedAt: json['purchased_at'] != null
           ? DateTime.tryParse(json['purchased_at'].toString())
           : null,
+      paymentMethod: json['payment_method'] as String? ?? 'card',
+      bookingReference: bookingRef,
     );
   }
 
   @override
   List<Object?> get props =>
-      [id, userId, routeName, qrCode, fare, validUntil, status];
+      [id, userId, routeName, fare, validUntil, status, bookingReference];
+}
+
+String _bookingRefFromId(String id) {
+  final hex = id.replaceAll('-', '');
+  if (hex.length >= 8) return hex.substring(0, 8).toUpperCase();
+  return hex.toUpperCase().padRight(8, '0');
 }
 
 class FavoriteRoute extends Equatable {
@@ -382,6 +454,7 @@ class Weather extends Equatable {
     required this.description,
     required this.humidity,
     required this.windSpeed,
+    required this.rainMm,
     required this.icon,
     required this.location,
   });
@@ -391,6 +464,7 @@ class Weather extends Equatable {
   final String description;
   final int humidity;
   final double windSpeed;
+  final double rainMm;
   final String icon;
   final String location;
 
@@ -400,6 +474,7 @@ class Weather extends Equatable {
         description: 'Mostly sunny',
         humidity: 62,
         windSpeed: 4.5,
+        rainMm: 0,
         icon: '01d',
         location: 'Durban',
       );
@@ -408,18 +483,38 @@ class Weather extends Equatable {
     final main = json['main'] as Map<String, dynamic>? ?? {};
     final weather = (json['weather'] as List?)?.first as Map<String, dynamic>?;
     final wind = json['wind'] as Map<String, dynamic>? ?? {};
+    final rain = json['rain'] as Map<String, dynamic>? ?? {};
+    final snow = json['snow'] as Map<String, dynamic>? ?? {};
+    final rainOnly = (rain['1h'] as num?)?.toDouble() ??
+        (rain['3h'] as num?)?.toDouble() ??
+        0.0;
+    final snowMm = (snow['1h'] as num?)?.toDouble() ??
+        (snow['3h'] as num?)?.toDouble() ??
+        0.0;
+    // Liquid-equivalent precip for scoring (rain + snow volumes when present).
+    final rainMm = rainOnly + snowMm;
     return Weather(
       temperature: (main['temp'] as num?)?.toDouble() ?? 0,
       condition: weather?['main'] as String? ?? 'Clear',
       description: weather?['description'] as String? ?? '',
       humidity: (main['humidity'] as num?)?.toInt() ?? 0,
+      // metric: wind.speed is m/s
       windSpeed: (wind['speed'] as num?)?.toDouble() ?? 0,
+      rainMm: rainMm,
       icon: weather?['icon'] as String? ?? '01d',
-      location: json['name'] as String? ?? 'Unknown',
+      location: json['name'] as String? ?? 'Durban',
     );
   }
 
   @override
-  List<Object?> get props =>
-      [temperature, condition, description, humidity, windSpeed, icon, location];
+  List<Object?> get props => [
+        temperature,
+        condition,
+        description,
+        humidity,
+        windSpeed,
+        rainMm,
+        icon,
+        location,
+      ];
 }

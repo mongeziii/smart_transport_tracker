@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:latlong2/latlong.dart';
-import 'package:uuid/uuid.dart';
 
 import '../core/constants/app_constants.dart';
 import '../models/delay_prediction.dart';
@@ -16,8 +15,123 @@ class DemoDataService {
   DemoDataService._();
   static final DemoDataService instance = DemoDataService._();
 
-  final _uuid = const Uuid();
   final _rand = Random();
+
+  // ---- Demo user data (tickets, favorites) --------------------------------
+
+  /// Seed a small set of demo tickets so the Tickets UI isn't empty when
+  /// offline/demo auth is used.
+  ///
+  /// Only called when Hive has no cached tickets for the given user.
+  List<Ticket> ticketsForUser(String userId) {
+    final now = DateTime.now();
+
+    // These IDs are UUID-looking so booking deep-link parsing works.
+    const idActive = '11111111-2222-3333-4444-555555555555';
+    const idUsed = '66666666-7777-8888-9999-aaaaaaaaaaaa';
+    const idExpired = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';
+    const idCancelled = '01234567-89ab-cdef-0123-456789abcdef';
+
+    const bookingActive = '11112222';
+    const bookingUsed = '66667777';
+    const bookingExpired = 'BBBBCCCC';
+    const bookingCancelled = '01234567';
+
+    // Route metadata comes from [routes] so labels align with map/polling.
+    final r1 = routes.firstWhere((r) => r.id == 'route_1');
+    final r3 = routes.firstWhere((r) => r.id == 'route_3');
+    final r4 = routes.firstWhere((r) => r.id == 'route_4');
+
+    return [
+      Ticket(
+        id: idActive,
+        userId: userId,
+        routeId: r1.id,
+        routeName: r1.name,
+        origin: r1.origin,
+        destination: r1.destination,
+        fare: r1.fare ?? 14.00,
+        validUntil: now.add(const Duration(hours: 2)),
+        status: TicketStatus.active,
+        transportType: r1.transportType,
+        purchasedAt: now.subtract(const Duration(minutes: 12)),
+        paymentMethod: 'card',
+        bookingReference: bookingActive,
+      ),
+      Ticket(
+        id: idUsed,
+        userId: userId,
+        routeId: r3.id,
+        routeName: r3.name,
+        origin: r3.origin,
+        destination: r3.destination,
+        fare: r3.fare ?? 16.00,
+        validUntil: now.subtract(const Duration(hours: 5)),
+        status: TicketStatus.used,
+        transportType: r3.transportType,
+        purchasedAt: now.subtract(const Duration(days: 2)),
+        paymentMethod: 'cash',
+        bookingReference: bookingUsed,
+      ),
+      Ticket(
+        id: idExpired,
+        userId: userId,
+        routeId: r4.id,
+        routeName: r4.name,
+        origin: r4.origin,
+        destination: r4.destination,
+        fare: r4.fare ?? 22.00,
+        validUntil: now.subtract(const Duration(minutes: 20)),
+        status: TicketStatus.expired,
+        transportType: r4.transportType,
+        purchasedAt: now.subtract(const Duration(hours: 4)),
+        paymentMethod: 'card',
+        bookingReference: bookingExpired,
+      ),
+      Ticket(
+        id: idCancelled,
+        userId: userId,
+        routeId: r1.id,
+        routeName: r1.name,
+        origin: r1.origin,
+        destination: r1.destination,
+        fare: r1.fare ?? 14.00,
+        validUntil: now.add(const Duration(hours: 1)),
+        status: TicketStatus.cancelled,
+        transportType: r1.transportType,
+        purchasedAt: now.subtract(const Duration(hours: 1)),
+        paymentMethod: 'card',
+        bookingReference: bookingCancelled,
+      ),
+    ];
+  }
+
+  /// Seed some demo favorites so the map “favorite routes” feature has data.
+  ///
+  /// Only called when Hive has no cached favorites for the given user.
+  List<FavoriteRoute> favoritesForUser(String userId) {
+    final now = DateTime.now();
+    final r1 = routes.firstWhere((r) => r.id == 'route_1');
+    final r3 = routes.firstWhere((r) => r.id == 'route_3');
+    return [
+      FavoriteRoute(
+        id: 'fav_demo_1',
+        userId: userId,
+        origin: r1.origin,
+        destination: r1.destination,
+        label: 'Morning commute',
+        createdAt: now.subtract(const Duration(days: 6)),
+      ),
+      FavoriteRoute(
+        id: 'fav_demo_2',
+        userId: userId,
+        origin: r3.origin,
+        destination: r3.destination,
+        label: 'Evening commute',
+        createdAt: now.subtract(const Duration(days: 3)),
+      ),
+    ];
+  }
 
   // ---- Stops ----------------------------------------------------------------
 
@@ -93,7 +207,7 @@ class DemoDataService {
   // ---- Routes ---------------------------------------------------------------
 
   late final List<TransportRoute> _routes = [
-    TransportRoute(
+    const TransportRoute(
       id: 'route_1',
       name: 'CBD ↔ uShaka',
       origin: 'Durban Station',
@@ -102,13 +216,13 @@ class DemoDataService {
       distanceKm: 3.2,
       estimatedMinutes: 14,
       fare: 14.00,
-      polyline: const [
+      polyline: [
         LatLng(-29.8579, 31.0292),
         LatLng(-29.8624, 31.0360),
         LatLng(-29.8676, 31.0440),
       ],
     ),
-    TransportRoute(
+    const TransportRoute(
       id: 'route_2',
       name: 'CBD ↔ Gateway',
       origin: 'Durban Station',
@@ -117,14 +231,14 @@ class DemoDataService {
       distanceKm: 18.5,
       estimatedMinutes: 35,
       fare: 28.00,
-      polyline: const [
+      polyline: [
         LatLng(-29.8579, 31.0292),
         LatLng(-29.8000, 31.0500),
         LatLng(-29.7600, 31.0600),
         LatLng(-29.7257, 31.0697),
       ],
     ),
-    TransportRoute(
+    const TransportRoute(
       id: 'route_3',
       name: 'UKZN ↔ Berea',
       origin: 'UKZN Howard College',
@@ -133,13 +247,13 @@ class DemoDataService {
       distanceKm: 4.6,
       estimatedMinutes: 18,
       fare: 16.00,
-      polyline: const [
+      polyline: [
         LatLng(-29.8662, 30.9777),
         LatLng(-29.8550, 30.9900),
         LatLng(-29.8466, 31.0019),
       ],
     ),
-    TransportRoute(
+    const TransportRoute(
       id: 'route_4',
       name: 'Pavilion ↔ CBD',
       origin: 'Pavilion Mall',
@@ -148,7 +262,7 @@ class DemoDataService {
       distanceKm: 12.4,
       estimatedMinutes: 24,
       fare: 22.00,
-      polyline: const [
+      polyline: [
         LatLng(-29.8194, 30.9252),
         LatLng(-29.8400, 30.9700),
         LatLng(-29.8556, 31.0214),
@@ -298,10 +412,15 @@ class DemoDataService {
 
   // ---- AI prediction --------------------------------------------------------
 
+  /// Rule-based delay score. When [AIPredictionService] supplies live
+  /// [Weather] from OpenWeatherMap, pass [weatherCondition], [rainMm], and
+  /// [windSpeed] from that response so rain and wind feed the score.
   DelayPrediction predict({
     required double averageSpeed,
     required Occupancy occupancy,
     required String? weatherCondition,
+    double rainMm = 0,
+    double windSpeed = 0,
     String? routeId,
   }) {
     // Rule-based weighted score in [0, 100].
@@ -334,6 +453,16 @@ class DemoDataService {
     } else if (weather.contains('cloud') || weather.contains('mist')) {
       score += 5;
     }
+    if (rainMm >= 5) {
+      score += 18;
+    } else if (rainMm > 0) {
+      score += 10;
+    }
+    if (windSpeed >= 15) {
+      score += 12;
+    } else if (windSpeed >= 10) {
+      score += 6;
+    }
 
     // Route congestion factor (deterministic per route id).
     if (routeId != null) {
@@ -356,8 +485,9 @@ class DemoDataService {
       if (isPeak) 'Peak-hour congestion',
       if (averageSpeed < 30) 'Low average road speed',
       if (occupancy == Occupancy.high) 'High vehicle occupancy',
-      if (weather.contains('rain')) 'Rainy weather',
-      if (factors_isEmpty(score)) 'Smooth conditions detected',
+      if (weather.contains('rain') || rainMm > 0) 'Rainy weather',
+      if (windSpeed >= 10) 'Strong wind',
+      if (_factorsIsEmpty(score)) 'Smooth conditions detected',
     ];
 
     final recommendation = switch (level) {
@@ -384,11 +514,7 @@ class DemoDataService {
     );
   }
 
-  bool factors_isEmpty(double score) => score < 12;
-
-  // ---- Misc helpers ---------------------------------------------------------
-
-  String generateTicketCode() => 'TKT-${_uuid.v4().substring(0, 12).toUpperCase()}';
+  bool _factorsIsEmpty(double score) => score < 12;
 
   /// Suggest dummy locations for the search-as-you-type screens.
   List<String> suggestPlaces(String query) {

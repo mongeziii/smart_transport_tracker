@@ -46,13 +46,19 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>sms</string>
+	</array>
+
 	<!-- Permissions -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Smart Transport uses your location to find nearby transport, plan trips and show vehicles around you.</string>
+	<string>Smart Transport Tracker needs your location to show nearby vehicles and plan routes.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>Smart Transport Tracker uses your location to show live transport near you.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Smart Transport uses your location while tracking trips so you can share live updates.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Camera access is used to scan QR-coded tickets.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Microphone access is used by the voice assistant.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

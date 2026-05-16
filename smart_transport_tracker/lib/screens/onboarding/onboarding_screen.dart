@@ -3,8 +3,10 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/navigation/app_navigation.dart';
 import '../../providers/app_providers.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_theme.dart';
 
 class _OnboardingPage {
   const _OnboardingPage({
@@ -47,14 +49,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       gradient: AppColors.sunsetGradient,
     ),
     _OnboardingPage(
-      icon: Icons.qr_code_2_rounded,
-      title: 'Pay with QR tickets',
+      icon: Icons.payment_rounded,
+      title: 'Pay your way',
       description:
-          'Buy and store tickets right on your phone. Scan to ride — even when offline.',
+          'Confirm trips with card or cash. Get a booking reference to show your driver — no QR codes needed.',
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF6D28D9), Color(0xFFEC4899)],
+        colors: [
+          AppThemeColors.navyMid,
+          AppThemeColors.navyLight,
+        ],
       ),
     ),
   ];
@@ -73,7 +78,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _finish() async {
     await ref.read(settingsProvider.notifier).completeOnboarding();
     if (!mounted) return;
-    context.go('/login');
+    final target =
+        AppNavigation.redirectFromUri(GoRouterState.of(context).uri);
+    if (target != null) {
+      context.go('/legal-agreement${AppNavigation.redirectQuery(target)}');
+    } else {
+      context.go('/legal-agreement');
+    }
   }
 
   @override

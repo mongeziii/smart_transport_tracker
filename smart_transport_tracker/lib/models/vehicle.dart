@@ -91,6 +91,7 @@ class Vehicle extends Equatable {
     this.longitude = 0,
     this.heading = 0,
     this.updatedAt,
+    this.routeProgress,
   });
 
   final String id;
@@ -106,6 +107,8 @@ class Vehicle extends Equatable {
   final double longitude;
   final double heading; // degrees
   final DateTime? updatedAt;
+  /// Normalized progress along route polyline (0–1), from Supabase `route_progress`.
+  final double? routeProgress;
 
   Vehicle copyWith({
     double? latitude,
@@ -115,6 +118,7 @@ class Vehicle extends Equatable {
     Occupancy? occupancy,
     VehicleStatus? status,
     DateTime? updatedAt,
+    double? routeProgress,
   }) {
     return Vehicle(
       id: id,
@@ -130,6 +134,7 @@ class Vehicle extends Equatable {
       longitude: longitude ?? this.longitude,
       heading: heading ?? this.heading,
       updatedAt: updatedAt ?? this.updatedAt,
+      routeProgress: routeProgress ?? this.routeProgress,
     );
   }
 
@@ -150,6 +155,7 @@ class Vehicle extends Equatable {
       updatedAt: json['updated_at'] != null
           ? DateTime.tryParse(json['updated_at'].toString())
           : null,
+      routeProgress: (json['route_progress'] as num?)?.toDouble(),
     );
   }
 
@@ -167,6 +173,7 @@ class Vehicle extends Equatable {
         'longitude': longitude,
         'heading': heading,
         'updated_at': updatedAt?.toIso8601String(),
+        if (routeProgress != null) 'route_progress': routeProgress,
       };
 
   @override
