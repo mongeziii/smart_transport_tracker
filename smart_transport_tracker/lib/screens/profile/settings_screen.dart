@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/app_constants.dart';
+import '../../features/aaci/providers/aaci_providers.dart';
 import '../../providers/app_providers.dart';
+import '../../services/local_storage_service.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -85,6 +88,47 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: const Text('Use voice in the app'),
               value: settings.voiceAssistantEnabled,
               onChanged: notifier.toggleVoice,
+            ),
+          ]),
+          const SizedBox(height: 12),
+          _Section(title: 'Privacy', children: [
+            ListTile(
+              leading: const Icon(Icons.history_rounded),
+              title: const Text('Clear commute history'),
+              subtitle: const Text('Remove all locally stored trip data'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Clear commute history?'),
+                    content: const Text(
+                        'All locally stored trip data and learned patterns '
+                        'will be deleted. This cannot be undone.'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true && context.mounted) {
+                  await LocalStorageService.instance
+                      .clearBox(AppConstants.boxAaciSessions);
+                  ref.invalidate(commuteHistoryProvider);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                          content: Text('Commute history cleared.')),
+                    );
+                  }
+                }
+              },
             ),
           ]),
           const SizedBox(height: 24),

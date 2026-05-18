@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../providers/app_providers.dart';
+import '../features/aaci/screens/commute_history_screen.dart';
 import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/alerts/alerts_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
@@ -116,6 +117,10 @@ class AppRouter {
               builder: (context, state) => TicketDetailScreen(
                 ticketId: state.pathParameters['id'] ?? '',
               ),
+            ),
+            GoRoute(
+              path: 'insights',
+              builder: (_, __) => const CommuteHistoryScreen(),
             ),
           ],
         ),

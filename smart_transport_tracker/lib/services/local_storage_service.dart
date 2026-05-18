@@ -31,6 +31,8 @@ class LocalStorageService {
         Hive.openBox(AppConstants.boxTickets),
         Hive.openBox(AppConstants.boxRoutes),
         Hive.openBox(AppConstants.boxUser),
+        Hive.openBox(AppConstants.boxAaciSessions),
+        Hive.openBox(AppConstants.boxAaciCache),
       ]);
       _prefs = await SharedPreferences.getInstance();
       _initialized = true;
@@ -63,6 +65,16 @@ class LocalStorageService {
       await Hive.box(box).delete(key);
     } catch (e, st) {
       AppLogger.e('Hive remove failed: $box/$key', e, st);
+    }
+  }
+
+  Box getBox(String name) => Hive.box(name);
+
+  Future<void> clearBox(String name) async {
+    try {
+      await Hive.box(name).clear();
+    } catch (e, st) {
+      AppLogger.e('Hive clearBox failed: $name', e, st);
     }
   }
 

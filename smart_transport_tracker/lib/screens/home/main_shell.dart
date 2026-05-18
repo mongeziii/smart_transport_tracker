@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/aaci/screens/commute_history_screen.dart';
 import '../alerts/alerts_screen.dart';
 import '../tickets/tickets_screen.dart';
 import '../tracking/live_tracking_screen.dart';
@@ -24,6 +25,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     LiveTrackingScreen(embedded: true),
     TicketsScreen(),
     AlertsScreen(embedded: true),
+    CommuteHistoryScreen(),
   ];
 
   @override
@@ -53,6 +55,11 @@ class _MainShellState extends ConsumerState<MainShell> {
             icon: Icon(Icons.notifications_outlined),
             selectedIcon: Icon(Icons.notifications_rounded),
             label: 'Alerts',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights_rounded),
+            label: 'Insights',
           ),
         ],
       ),

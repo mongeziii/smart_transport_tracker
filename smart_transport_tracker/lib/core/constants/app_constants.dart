@@ -33,12 +33,24 @@ class AppConstants {
   static const String boxRoutes = 'routes_box';
   static const String boxUser = 'user_box';
 
+  // AACI Hive Boxes
+  static const String boxAaciSessions = 'aaci_sessions_box';
+  static const String boxAaciCache = 'aaci_cache_box';
+
   // Settings keys
   static const String keyThemeMode = 'theme_mode';
   static const String keyLanguage = 'language_code';
   static const String keyOnboardingComplete = 'onboarding_complete';
   static const String keyNotificationsEnabled = 'notifications_enabled';
   static const String keyVoiceAssistantEnabled = 'voice_assistant_enabled';
+
+  // AACI Settings Keys
+  static const String keyAaciAdaptiveMode = 'aaci_adaptive_mode';
+
+  // AACI Thresholds
+  static const int aaciLowBatteryThreshold = 15;
+  static const int aaciMinSessionsForPattern = 2;
+  static const int aaciMaxStoredSessions = 500;
 
   // Fare Calculation (ZAR)
   static const double baseFare = 12.00;

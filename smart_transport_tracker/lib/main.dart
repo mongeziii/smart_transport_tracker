@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/utils/app_logger.dart';
+import 'features/aaci/services/adaptive_behavior_service.dart';
 import 'localization/app_strings.dart';
 import 'providers/app_providers.dart';
 import 'routes/app_router.dart';
@@ -32,6 +33,7 @@ Future<void> main() async {
   await LocalStorageService.instance.init();
   await SupabaseService.instance.init();
   await NotificationService.instance.init();
+  AdaptiveBehaviorService.instance.restoreMode(); // synchronous
 
   runApp(const ProviderScope(child: SmartTransportApp()));
 }

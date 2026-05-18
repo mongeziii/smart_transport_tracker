@@ -40,6 +40,19 @@ class AIPredictionService {
     );
   }
 
+  /// Convenience overload for [AACIDecisionEngine] which passes a
+  /// pre-filtered vehicle list extracted from [AACIContext].
+  DelayPrediction predictFromContext({
+    required String routeId,
+    required List<Vehicle> vehiclesOnRoute,
+    Weather? weather,
+  }) =>
+      predictForRoute(
+        routeId: routeId,
+        vehiclesOnRoute: vehiclesOnRoute,
+        weather: weather,
+      );
+
   DelayPrediction quickHomeCardPrediction({Weather? weather}) {
     return DemoDataService.instance.predict(
       averageSpeed: 32,

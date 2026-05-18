@@ -51,6 +51,10 @@ dependencies:
   intl: 0.20.2
   fl_chart: ^0.68.0
 
+  # Device sensors (AACI)
+  battery_plus: ^6.0.1
+  connectivity_plus: ^6.0.3
+
   # Utilities
   uuid: ^4.4.0
   flutter_dotenv: ^5.1.0

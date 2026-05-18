@@ -29,6 +29,33 @@ class NotificationService {
     }
   }
 
+  Future<void> showAaciAlert({
+    required String title,
+    required String body,
+    int id = 9000,
+  }) async {
+    if (!_ready) await init();
+    try {
+      await _plugin.show(
+        id,
+        title,
+        body,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'aaci_insights',
+            'AACI Insights',
+            channelDescription: 'Proactive commute intelligence alerts.',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+      );
+    } catch (e, st) {
+      AppLogger.e('AACI notification failed', e, st);
+    }
+  }
+
   Future<void> show({
     required int id,
     required String title,

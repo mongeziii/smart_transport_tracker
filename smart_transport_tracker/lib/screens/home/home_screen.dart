@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/utils/formatters.dart';
+import '../../features/aaci/providers/aaci_providers.dart';
+import '../../features/aaci/widgets/aaci_insight_card.dart';
+import '../../features/aaci/widgets/adaptive_mode_indicator.dart';
 import '../../models/delay_prediction.dart';
 import '../../models/transport_models.dart';
 import '../../providers/app_providers.dart';
@@ -28,6 +31,7 @@ class HomeScreen extends ConsumerWidget {
             ref.invalidate(homeDelayPredictionProvider);
             ref.invalidate(vehiclesStreamProvider);
             ref.invalidate(alertsProvider);
+            ref.invalidate(aaciContextProvider);
             await Future.delayed(const Duration(milliseconds: 500));
           },
           child: ListView(
@@ -60,6 +64,8 @@ class HomeScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  const AdaptiveModeIndicator(),
+                  const SizedBox(width: 8),
                   SoftIconButton(
                     icon: Icons.mic_none_rounded,
                     tooltip: 'Voice assistant',
@@ -90,6 +96,8 @@ class HomeScreen extends ConsumerWidget {
               const _WeatherCard(),
               const SizedBox(height: 14),
               const _DelayPredictionCard(),
+              const SizedBox(height: 14),
+              const AACIInsightCard(),
 
               const SizedBox(height: 22),
               const SectionHeader(title: 'Quick actions'),

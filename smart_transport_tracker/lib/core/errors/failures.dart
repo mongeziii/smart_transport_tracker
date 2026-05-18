@@ -37,3 +37,7 @@ class LocationFailure extends Failure {
 class UnknownFailure extends Failure {
   const UnknownFailure([super.message = 'Something went wrong.']);
 }
+
+class AACIFailure extends Failure {
+  const AACIFailure([super.message = 'AACI processing error.']);
+}
